@@ -232,11 +232,14 @@ class MainWindow(Adw.ApplicationWindow):
         state = core.load_state()
         if self.selected in state["order"]:
             state["order"].remove(self.selected)
-        core.profile_path(self.selected).unlink(missing_ok=True)
+        deleted = self.selected
+        core.delete_profile(deleted)
         state["active_index"] = min(state["active_index"], max(len(state["order"]) - 1, 0))
         core.save_state(state)
         self.selected = None
         self.refresh_header_and_list()
+        self.toasts.add_toast(Adw.Toast(
+            title=f"Deleted {deleted.removesuffix('.yaml')} — a backup was kept"))
 
     def move_selected(self, delta: int):
         if not self.selected:

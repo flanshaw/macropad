@@ -10,6 +10,8 @@ safe to edit by hand — the GUI and HUD pick up external changes automatically.
     profiles/
         default.yaml
         media.yaml
+    backups/
+        default.20260814-223904-688291.yaml
 ```
 
 ---
@@ -31,8 +33,9 @@ Which profiles are in the cycle, and which one is active.
 | `order` | array of strings | Profile filenames, in `Super+Q` cycle order |
 
 The file is self-healing on read: filenames whose profile no longer exists are
-dropped, and `active_index` is wrapped into range. A missing file is treated as
-an empty state and rebuilt from whatever is in `profiles/`.
+dropped, any YAML in `profiles/` the order does not mention is appended, and
+`active_index` is wrapped into range. A missing file is treated as an empty
+state and rebuilt from whatever is in `profiles/`.
 
 `active_index` is only written **after** a successful upload, so if flashing
 fails the recorded state still matches what is actually on the device.
@@ -144,9 +147,40 @@ Valid binding strings come from `ch57x-keyboard-tool`:
 ch57x-keyboard-tool show-keys
 ```
 
-Modifiers combine with dashes (`ctrl-shift-c`). Media keys are `prev`, `play`,
-`next`, `volumeup`, `volumedown`, `mute` — *not* `prevsong`/`nextsong`, which
-will fail validation.
+Modifiers combine with dashes (`ctrl-shift-c`). Plus signs do **not** work:
+`shift+ctrl+alt+b` fails the whole file with `error Eof at: +ctrl+alt+b`, which
+takes the profile out of the cycle until it is fixed. Media keys are `prev`,
+`play`, `next`, `volumeup`, `volumedown`, `mute` — *not* `prevsong`/`nextsong`,
+which will fail validation.
+
+---
+
+## `backups/`
+
+Profiles are the only copy of a layout — they live outside the repo and nothing
+else versions them — so the previous contents of a profile are snapshotted
+before anything overwrites, renames or deletes it:
+
+```
+backups/default.20260814-223904-688291.yaml
+```
+
+The name is the profile stem plus a microsecond timestamp, so the directory
+sorts chronologically. The newest **20** versions of each profile are kept
+(`core.BACKUP_KEEP`); older ones are pruned as new ones arrive. A save whose
+result is byte-identical to the newest snapshot writes nothing, so re-uploading
+an unchanged profile does not churn through the history.
+
+To restore one, copy it back over the profile:
+
+```bash
+cd ~/.config/macropad-manager
+cp backups/default.20260814-223904-688291.yaml profiles/default.yaml
+macropad-cycle --set default
+```
+
+Restoring a profile that was deleted also puts it back in the cycle: `order` in
+`state.json` adopts any YAML in `profiles/` it does not already list.
 
 ---
 

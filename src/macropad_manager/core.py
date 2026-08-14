@@ -6,13 +6,18 @@ import json
 import shutil
 import subprocess
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
 import yaml
 
 CONFIG_DIR = Path.home() / ".config" / "macropad-manager"
 PROFILES_DIR = CONFIG_DIR / "profiles"
+BACKUPS_DIR = CONFIG_DIR / "backups"
 STATE_FILE = CONFIG_DIR / "state.json"
+
+# How many past versions to keep per profile.
+BACKUP_KEEP = 20
 
 TOOL = "ch57x-keyboard-tool"
 
@@ -35,6 +40,7 @@ DEFAULT_PROFILE = {
 
 def ensure_dirs() -> None:
     PROFILES_DIR.mkdir(parents=True, exist_ok=True)
+    BACKUPS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # ---------------------------------------------------------------- state ------
@@ -94,9 +100,59 @@ def load_profile(name: str) -> dict:
     return data
 
 
+def backup_stem(name: str) -> str:
+    return name.removesuffix(".yaml")
+
+
+def glob_escape(text: str) -> str:
+    """Profile names are user-typed and may contain glob metacharacters."""
+    return "".join(f"[{c}]" if c in "*?[]" else c for c in text)
+
+
+def list_backups(name: str) -> list[Path]:
+    """Past versions of a profile, newest first."""
+    ensure_dirs()
+    stem = glob_escape(backup_stem(name))
+    return sorted(BACKUPS_DIR.glob(f"{stem}.*.yaml"), reverse=True)
+
+
+def backup_profile(name: str) -> Path | None:
+    """Snapshot a profile's current contents before something overwrites it.
+
+    Profiles live outside the repo and are the only copy of a layout, so every
+    destructive edit keeps the previous version behind. Returns None when there
+    is nothing to save: no file yet, or the content is byte-identical to the
+    newest snapshot (uploading re-saves unchanged profiles constantly).
+    """
+    ensure_dirs()
+    path = profile_path(name)
+    try:
+        current = path.read_bytes()
+    except OSError:
+        return None
+
+    existing = list_backups(name)
+    if existing and existing[0].read_bytes() == current:
+        return None
+
+    # Microseconds, not seconds: several saves can land in the same second, and
+    # the timestamp has to sort chronologically for list_backups to be right.
+    while True:
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+        dest = BACKUPS_DIR / f"{backup_stem(name)}.{stamp}.yaml"
+        if not dest.exists():
+            break
+    dest.write_bytes(current)
+
+    for stale in [dest, *existing][BACKUP_KEEP:]:
+        stale.unlink(missing_ok=True)
+    return dest
+
+
 def save_profile(name: str, data: dict) -> Path:
     """Write a profile atomically, so a crash mid-write cannot truncate it."""
     ensure_dirs()
+    backup_profile(name)
     data = dict(data)
     data["model"] = "ch57x-2"
     path = profile_path(name)
@@ -111,7 +167,14 @@ def rename_profile(old: str, new: str) -> None:
     src, dst = profile_path(old), profile_path(new)
     if src == dst or not src.exists():
         return
+    backup_profile(old)  # the old name is about to stop existing
     src.replace(dst)
+
+
+def delete_profile(name: str) -> None:
+    """Remove a profile, keeping a snapshot so it can be recovered."""
+    backup_profile(name)
+    profile_path(name).unlink(missing_ok=True)
 
 
 def profile_bindings(data: dict) -> dict[str, str]:

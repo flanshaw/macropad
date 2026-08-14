@@ -51,8 +51,13 @@ def load_state() -> dict:
         # bootstrap order from whatever profiles exist
         order = sorted(p.name for p in PROFILES_DIR.glob("*.yaml"))
         state["order"] = order
-    # drop entries whose file disappeared
-    state["order"] = [n for n in state["order"] if (PROFILES_DIR / n).exists()]
+    # Reconcile the order with what is actually on disk: drop entries whose
+    # file disappeared, and adopt any profile YAML the order does not mention,
+    # so a profile can never become permanently invisible to the GUI/HUD.
+    on_disk = set(list_profiles())
+    order = [n for n in state["order"] if n in on_disk]
+    order += sorted(on_disk - set(order))
+    state["order"] = order
     if state["order"]:
         state["active_index"] %= len(state["order"])
     else:
@@ -90,12 +95,23 @@ def load_profile(name: str) -> dict:
 
 
 def save_profile(name: str, data: dict) -> Path:
+    """Write a profile atomically, so a crash mid-write cannot truncate it."""
     ensure_dirs()
     data = dict(data)
     data["model"] = "ch57x-2"
     path = profile_path(name)
-    path.write_text(yaml.safe_dump(data, sort_keys=False))
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(yaml.safe_dump(data, sort_keys=False))
+    tmp.replace(path)
     return path
+
+
+def rename_profile(old: str, new: str) -> None:
+    """Move a profile file, leaving no window where neither name exists."""
+    src, dst = profile_path(old), profile_path(new)
+    if src == dst or not src.exists():
+        return
+    src.replace(dst)
 
 
 def profile_bindings(data: dict) -> dict[str, str]:

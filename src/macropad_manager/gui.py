@@ -270,9 +270,14 @@ class MainWindow(Adw.ApplicationWindow):
         data = core.apply_bindings(self.profile_data, self._collect())
         data = core.apply_labels(data, self._collect_labels())
         if new_file != self.selected:
+            if core.profile_path(new_file).exists():
+                self.status.set_label(f"A profile named {new_name} already exists")
+                return None
             state = core.load_state()
             active = core.active_profile_name(state)
-            core.profile_path(self.selected).unlink(missing_ok=True)
+            # Move rather than delete-then-write: an interrupted save must never
+            # leave the profile missing under both names.
+            core.rename_profile(self.selected, new_file)
             state["order"] = [new_file if n == self.selected else n for n in state["order"]]
             if active == self.selected:
                 active = new_file

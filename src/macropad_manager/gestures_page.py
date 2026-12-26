@@ -26,7 +26,8 @@ FINGERS = ["thumb", "index", "middle", "ring", "pinky"]
 POSES = [("recorded", "My own shape (record it)"), ("fingers", "Fingers held up"),
          ("pinch", "Pinch")]
 ACTIONS = [("keys", "Press keys"), ("app", "Open an app"),
-           ("url", "Open a web address"), ("command", "Run a command")]
+           ("url", "Open a web address"), ("command", "Run a command"),
+           ("tv", "Turn the TV on or off")]
 MODIFIER_KEYS = ("Control", "Shift", "Alt", "Meta", "Super", "ISO_Level3")
 
 
@@ -460,7 +461,9 @@ class GesturesPage(Gtk.Box):
                     "keep_direction": self.direction.get_active()}
 
         kind = ACTIONS[self.action.get_selected()][0]
-        if kind == "keys":
+        if kind == "tv":
+            action = {"type": "tv"}
+        elif kind == "keys":
             keys = self.keys.get_text().strip()
             if not keys:
                 raise ValueError("Enter the keys to press.")

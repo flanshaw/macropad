@@ -8,3 +8,4 @@
 2026-08-14 Added knob-driven window switching: the HUD extension now exports a D-Bus window switcher, driven by a new macropad-window CLI and hidden hotkeys, wired into the "BT GM CL" profile.
 2026-08-14 Fixed profile loss by making GUI renames move files instead of delete-then-write, writing profiles atomically, and reconciling on-disk profiles back into the cycle order.
 2026-08-14 Profiles are now snapshotted to a backups/ directory with microsecond timestamps before any save, rename or delete, keeping the last 20 versions of each.
+2026-12-26 Added a Gestures tab to the manager window for editing the camera's hand gestures with a live view.

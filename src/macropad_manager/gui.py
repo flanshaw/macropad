@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from . import core  # noqa: E402
+from .gestures_page import GesturesPage  # noqa: E402
 
 SLOT_LABELS = {
     "button1": "Button 1",
@@ -46,7 +47,17 @@ class MainWindow(Adw.ApplicationWindow):
         self.set_content(toolbar)
 
         split = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        self.toasts.set_child(split)
+        # Two tabs: the macropad's keys, and the camera's hand gestures.
+        self.pages = Gtk.Stack()
+        self.pages.add_titled(split, "keys", "Keys")
+        self.pages.add_titled(GesturesPage(
+            lambda text: self.toasts.add_toast(Adw.Toast(title=text))),
+            "gestures", "Gestures")
+        self.pages.connect("notify::visible-child-name", lambda stack, _p: add_btn.set_visible(
+            stack.get_visible_child_name() == "keys"))
+        self.toasts.set_child(self.pages)
+        toolbar.add_top_bar(Gtk.StackSwitcher(stack=self.pages, halign=Gtk.Align.CENTER,
+                                              margin_bottom=6))
 
         # --- sidebar: profile cycle order ---
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6,

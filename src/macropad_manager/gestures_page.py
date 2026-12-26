@@ -343,11 +343,8 @@ class GesturesPage(Gtk.Box):
         return self.send("/api/save", {"version": self.state["version"], "gestures": gestures})
 
     def on_start(self, _button):
-        result = subprocess.run(
-            ["systemd-run", "--user", "--unit=gesture-control", "--collect",
-             "-p", "Restart=on-failure", f"-pWorkingDirectory={GESTURE_DIR}",
-             str(GESTURE_DIR / ".venv" / "bin" / "python"), "main.py"],
-            capture_output=True, text=True, check=False)
+        result = subprocess.run(["systemctl", "--user", "start", "gesture-control"],
+                                capture_output=True, text=True, check=False)
         if result.returncode:
             self.toast(result.stderr.strip() or "Couldn’t start gesture control")
         else:

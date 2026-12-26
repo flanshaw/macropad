@@ -53,7 +53,7 @@ The **Gestures** tab manages the hand gestures of the separate ESP32 camera
 gesture program, when it is installed. It shows the live camera and lets you
 add, edit, record, switch off and delete gestures, try them in test mode or
 pause them all. It talks to that program's admin API on `127.0.0.1` and offers
-to start it if it isn't running. It looks for it in `~/ESP32Cam/gesture`; set
+to start its `gesture-control` user service if it isn't running. It looks for it in `~/ESP32Cam/gesture`; set
 `MACROPAD_GESTURE_DIR` (or `MACROPAD_GESTURE_URL`) if it lives elsewhere.
 
 ---
